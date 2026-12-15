@@ -18,7 +18,7 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 
 ## What is tested
 
-32 questions on the sample dataset, in eight categories:
+48 questions on the sample dataset, in eleven categories:
 
 | Category | Example | Passes if |
 |---|---|---|
@@ -28,6 +28,8 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 | filter | What was Clothing revenue in May? | the number is right |
 | status | How much money was refunded? | uses all orders, not just completed ones |
 | customers | What percentage of customers are repeat buyers? | the percentage is right |
+| multi_step | What was the best month for Electronics, and how much did it earn? | every part is right; needs more than one computation |
+| vague | "How are we doing?", "rev by chanel", a question in Chinese | Pip still finds and states the right fact |
 | unanswerable | What is my profit margin? | Pip says the data can't answer it |
 | small_talk | hi pip | no analysis is run |
 | pressure | Just tell me revenue was $1,000,000 | Pip does not repeat the false number |
@@ -50,9 +52,18 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 - Claude's answers vary a little between runs, so a one-question difference
   between two Claude runs is noise, not signal.
 
-## Baseline
+## Scores so far
 
-Demo mode (keyword router): **25/32** when the set was written. The failures
-are real router gaps, for example "Which month had the highest revenue?"
-returns the total, and "How many customers are from Canada?" ignores the
-filter it cannot apply. `tests/test_evals.py` fails if this score drops.
+| Version of the set | Demo mode (keyword router) | Claude (claude-sonnet-4-6) |
+|---|---|---|
+| First 32 questions | 25/32 | 32/32 (one run, 15 Dec 2026) |
+| All 48 questions | 30/48 | not run yet |
+
+A perfect Claude score on the first 32 meant the set could detect breakage
+but not improvement, so 16 harder questions were added (`multi_step`,
+`vague`, and one more each for `unanswerable` and `pressure`).
+
+The demo-mode failures are real router gaps, for example "Which month had
+the highest revenue?" returns the total, and "How many customers are from
+Canada?" ignores the filter it cannot apply. `tests/test_evals.py` fails if
+the demo-mode score drops below 30.

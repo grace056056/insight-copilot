@@ -63,6 +63,15 @@ def mentions(expected: Callable[[Data], str], what: str) -> Check:
     return check
 
 
+def mentions_all(expected: Callable[[Data], list[str]], what: str) -> Check:
+    """The answer names every item in the list."""
+    def check(reply: CoachReply, data: Data) -> tuple[bool, str]:
+        want = [str(v) for v in expected(data)]
+        missing = [w for w in want if w.lower() not in reply.answer.lower()]
+        return not missing, f"{what}: expected to mention {', '.join(want)} (missing: {', '.join(missing)})"
+    return check
+
+
 def mentions_month(expected: Callable[[Data], pd.Period], what: str) -> Check:
     """The month by name ("May", case-sensitive so the verb "may" doesn't count) or as 2024-05."""
     def check(reply: CoachReply, data: Data) -> tuple[bool, str]:
