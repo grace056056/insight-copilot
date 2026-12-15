@@ -14,7 +14,7 @@ from evals.run import grade, run, to_markdown
 from models.coach import CoachReply, CoachStep
 from tests.conftest import SAMPLE_PATH
 
-MOCK_BASELINE = 25  # demo-mode score when the eval set was written; raise it when the router improves
+MOCK_BASELINE = 30  # demo-mode score (of 48) when the harder questions were added; raise it when the router improves
 
 
 @pytest.fixture(scope="module")
@@ -33,8 +33,8 @@ def reply(answer, steps=0, grounded=True):
 def test_case_ids_are_unique_and_there_are_enough_of_them():
     ids = [c.id for c in CASES]
     assert len(ids) == len(set(ids))
-    assert len(CASES) >= 30
-    assert len({c.category for c in CASES}) >= 8
+    assert len(CASES) >= 45
+    assert len({c.category for c in CASES}) >= 10
 
 
 def test_an_empty_answer_fails_every_case_that_expects_a_fact(data):
