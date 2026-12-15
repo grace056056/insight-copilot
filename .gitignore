@@ -25,3 +25,6 @@ archive/
 # Build artifacts
 *.tsbuildinfo
 .pytest_cache/
+
+# Eval run output
+backend/evals/results/
