@@ -356,6 +356,12 @@ function CoachBubble({ reply }: { reply: CoachReply }) {
 
 /* ─── One Deep dive report ─── */
 
+/** "E1" for one result, "E7–E15" for several: a long list of ids would squeeze the question. */
+function evidenceLabel(ids: string[]): string {
+  if (ids.length <= 2) return ids.join(" ");
+  return `${ids[0]}–${ids[ids.length - 1]}`;
+}
+
 function DeepDiveCard({ report }: { report: DeepDiveReport }) {
   const [openStep, setOpenStep] = useState<number | null>(null);
   const findingFor = (stepId: number) => report.findings.find((f) => f.step_id === stepId);
@@ -445,8 +451,8 @@ function DeepDiveCard({ report }: { report: DeepDiveReport }) {
                     )}
                   </span>
                   {done && (
-                    <span className="flex-shrink-0 mt-[3px] text-[10px] font-mono text-emerald-400/90">
-                      {finding!.evidence_ids.join(" ")} {isOpen ? "▴" : "▾"}
+                    <span className="flex-shrink-0 mt-[3px] text-[10px] font-mono text-emerald-400/90 whitespace-nowrap">
+                      {evidenceLabel(finding!.evidence_ids)} {isOpen ? "▴" : "▾"}
                     </span>
                   )}
                 </button>
