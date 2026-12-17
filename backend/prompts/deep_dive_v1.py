@@ -76,8 +76,11 @@ RULES
 1. Use ONLY numbers that appear in the findings above, written exactly as they appear. Do not
    compute, round, estimate or invent any number. Every number you write is checked afterwards.
 2. headline: one sentence that answers the goal directly.
-3. summary: three to five sentences connecting the findings into one explanation. Plain text,
-   no markdown, no lists.
+3. summary: at most four short sentences connecting the findings into one explanation. Lead with
+   the main cause. Leave out findings that did not matter; the reader can open each step to see
+   them. Plain text, no markdown, no lists.
+4a. Do not draw a conclusion that needs arithmetic you were not given (for example "these two
+   regions account for all of the gap"). State the figures and let them speak.
 4. recommendation: one concrete action the findings support. No new figures.
 5. limits: one sentence on what this data cannot tell us about the goal.
 6. If the findings do not answer the goal, say so plainly in the headline.
