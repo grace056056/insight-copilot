@@ -110,6 +110,27 @@ def _plain_text(text: str) -> str:
     return text.strip()
 
 
+_CORRECTION_TALK = re.compile(
+    r"\b(rewrit\w*|should not have|shouldn't have|i apologi[sz]e|my mistake|"
+    r"using only the numbers|came from adding|did not come from|cannot directly return)\b",
+    re.IGNORECASE,
+)
+
+
+def _drop_correction_preamble(answer: str) -> str:
+    """Remove a leading paragraph where the model talks about its own correction.
+
+    After a failed number check the model is asked to rewrite. It sometimes
+    opens with "The 56-customer figure came from adding buckets myself, I'll
+    rewrite..." before the real answer. That is noise for the user, and it
+    repeats the very number that failed. Found by the eval set.
+    """
+    first, _, rest = answer.partition("\n\n")
+    if rest.strip() and _CORRECTION_TALK.search(first):
+        return rest.strip()
+    return answer
+
+
 def _profile_numbers(profile: DataProfile) -> set[float]:
     """
     Figures the model was given in the dataset profile (row count, date
@@ -219,6 +240,8 @@ def _claude_answer(request: CoachRequest, df: pd.DataFrame, profile: DataProfile
             continue
 
         answer = _plain_text("".join(b.text for b in response.content if b.type == "text"))
+        if corrected:
+            answer = _drop_correction_preamble(answer)
         unverified = find_unverified(answer, known_numbers(), _exempt_text(request))
         if unverified and not corrected:
             # One chance to fix it, with the specific numbers that failed.
