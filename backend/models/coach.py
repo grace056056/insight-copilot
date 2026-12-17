@@ -122,3 +122,46 @@ class CoachReply(BaseModel):
 class CoachBriefing(BaseModel):
     suggestions: list[str]
     mode: Literal["claude", "mock"]
+
+
+# ---------------------------------------------------------------------------
+# Deep dive: a goal, a plan, findings, and a report
+# ---------------------------------------------------------------------------
+
+class DeepDiveRequest(BaseModel):
+    goal: str
+
+
+class PlanStep(BaseModel):
+    id: int
+    question: str
+    why: str = ""
+    origin: Literal["plan", "follow_up"] = Field(
+        default="plan",
+        description="'follow_up' steps were added after Pip saw the first results",
+    )
+
+
+class Finding(BaseModel):
+    step_id: int
+    question: str
+    answer: str
+    evidence_ids: list[str] = Field(default_factory=list)
+    ok: bool = Field(description="False when the step produced no evidence (it is left out of the report)")
+    grounded: bool = True
+
+
+class DeepDiveReport(BaseModel):
+    goal: str
+    headline: str
+    summary: str
+    recommendation: str | None = None
+    limits: str | None = None
+    plan: list[PlanStep] = Field(default_factory=list)
+    findings: list[Finding] = Field(default_factory=list)
+    evidence: list[CoachEvidence] = Field(default_factory=list)
+    grounded: bool = Field(description="True when every number in the report was found in the evidence")
+    unverified_numbers: list[str] = Field(default_factory=list)
+    model_calls: int = 0
+    stopped_early: bool = Field(default=False, description="True when the model-call budget ran out")
+    mode: Literal["claude", "mock"]

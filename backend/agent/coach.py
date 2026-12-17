@@ -57,6 +57,16 @@ async def answer_question(
     client=None,
 ) -> CoachReply:
     """Answer one question. `client` lets tests inject a scripted model."""
+    return answer_question_sync(request, df, profile, client)
+
+
+def answer_question_sync(
+    request: CoachRequest,
+    df: pd.DataFrame,
+    profile: DataProfile,
+    client=None,
+) -> CoachReply:
+    """The same thing without `async`, for callers already running in a worker thread (Deep dive)."""
     if client is None and not settings.ANTHROPIC_API_KEY:
         return _mock_answer(request, df, profile)
     try:

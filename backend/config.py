@@ -42,5 +42,13 @@ class Settings:
     COACH_MAX_QUESTION_CHARS: int = 500
     COACH_RATE_LIMIT_PER_HOUR: int = int(os.getenv("COACH_RATE_LIMIT_PER_HOUR", "30"))
 
+    # --- Deep dive (Pip investigates a goal over several steps) ---
+    DEEP_DIVE_MAX_PLAN_STEPS: int = 6      # Steps the planner may propose
+    DEEP_DIVE_MAX_FOLLOW_UPS: int = 2      # Extra steps the review may add after seeing results
+    DEEP_DIVE_MAX_MODEL_CALLS: int = 30    # Hard budget for one deep dive, across all steps
+    DEEP_DIVE_MAX_TOKENS: int = 1200       # Max tokens for the plan, review and report calls
+    DEEP_DIVE_MAX_GOAL_CHARS: int = 300
+    DEEP_DIVE_RATE_LIMIT_PER_HOUR: int = int(os.getenv("DEEP_DIVE_RATE_LIMIT_PER_HOUR", "3"))
+
 
 settings = Settings()
