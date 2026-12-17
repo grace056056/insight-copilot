@@ -93,6 +93,21 @@ def run_query(df: pd.DataFrame, profile: DataProfile, spec: QuerySpec) -> Eviden
         agg_fn = spec.agg.value
 
     # --- Group keys ---------------------------------------------------------
+    # Grouping by the date column itself means "by time". Without this, a
+    # request for group_by=[order_date] + time_grain=month came back as one
+    # row per day, and the model could not get monthly totals (found by the
+    # eval set). The time bucket replaces the raw date; with no grain given,
+    # the raw date means daily.
+    date_name = next(
+        (c.name for c in profile.columns if c.semantic_role == SemanticRole.DATE and c.name in df.columns),
+        None,
+    )
+    if date_name in spec.group_by:
+        spec = spec.model_copy(update={
+            "group_by": [g for g in spec.group_by if g != date_name],
+            "time_grain": spec.time_grain or "day",
+        })
+
     keys: list[pd.Series] = []
     key_names: list[str] = []
     if spec.time_grain:
