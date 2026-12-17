@@ -7,13 +7,17 @@
  * evidence?), the steps the agent took, and evidence chips that expand to
  * the same table the Evidence panel uses.
  *
+ * Deep dive: the composer has a toggle that turns the next message into a
+ * goal. Pip then plans several analyses, runs them, and returns a report,
+ * shown as a DeepDiveCard with its plan, findings and evidence.
+ *
  * The agent's product name is Pip. In code it is called "coach", its role,
  * so nothing is named after Python's `pip`. All user-facing copy lives in COPY.
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { CoachFocus, CoachReply, DataProfile } from "../../types";
-import type { CoachMessage } from "../../hooks/useCoach";
+import type { CoachFocus, CoachReply, DataProfile, DeepDiveReport } from "../../types";
+import type { CoachMessage, CoachPending } from "../../hooks/useCoach";
 import { EvidenceTable } from "../evidence/EvidenceTable";
 import { HudCorners } from "../shared";
 
@@ -35,6 +39,21 @@ const COPY = {
     `${n.length} number${n.length === 1 ? "" : "s"} not found in evidence: ${n.join(", ")}`,
   nextStep: "Next step",
   focusLabel: "About",
+
+  // Deep dive
+  deepDive: "Deep dive",
+  deepDiveHint: "Give Pip a goal instead of a question. It plans several analyses, runs them, and writes a report.",
+  goalPlaceholder: "What should Pip look into?",
+  goalsLabel: "Or start a deep dive",
+  goals: ["How is the store doing overall?", "Where does our revenue come from?", "What changed from month to month?"],
+  investigating: "planning · investigating · this takes about a minute",
+  reportLabel: "Deep dive report",
+  recommendation: "Recommendation",
+  limits: "What this can't tell you",
+  planLabel: "How Pip investigated",
+  followUp: "added after first results",
+  noResult: "no result",
+  stoppedEarly: "Pip reached its step budget and reported what it had found so far.",
 };
 
 const templateLabels: Record<string, string> = {
@@ -53,20 +72,23 @@ export function CoachPanel({
   starters,
   mode,
   onAsk,
+  onInvestigate,
   onClose,
   onClearFocus,
 }: {
   profile: DataProfile;
   messages: CoachMessage[];
-  pending: boolean;
+  pending: CoachPending;
   focus: CoachFocus | null;
   starters: string[];
   mode: "claude" | "mock" | null;
   onAsk: (question: string) => void;
+  onInvestigate: (goal: string) => void;
   onClose: () => void;
   onClearFocus: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [deepDive, setDeepDive] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -86,7 +108,12 @@ export function CoachPanel({
 
   const submit = () => {
     if (!draft.trim() || pending) return;
-    onAsk(draft);
+    if (deepDive) {
+      onInvestigate(draft);
+      setDeepDive(false); // one goal at a time; the next message is a normal question again
+    } else {
+      onAsk(draft);
+    }
     setDraft("");
   };
 
@@ -131,15 +158,26 @@ export function CoachPanel({
           <Suggestions label={COPY.startersLabel} items={starters} onPick={onAsk} />
         )}
 
+        {messages.length === 0 && !pending && (
+          <Suggestions label={COPY.goalsLabel} items={COPY.goals} onPick={onInvestigate} />
+        )}
+
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="flex justify-end">
+            <div key={m.id} className="flex flex-col items-end gap-1">
+              {m.deepDive && (
+                <span className="text-[8.5px] font-mono uppercase tracking-[0.14em] text-wire">
+                  {COPY.deepDive}
+                </span>
+              )}
               <p className="max-w-[85%] text-[12.5px] leading-[1.6] text-text bg-accent/15 border border-accent/25 rounded-lg rounded-br-sm px-3.5 py-2">
                 {m.text}
               </p>
             </div>
           ) : m.role === "coach" ? (
             <CoachBubble key={m.id} reply={m.reply} />
+          ) : m.role === "report" ? (
+            <DeepDiveCard key={m.id} report={m.report} />
           ) : (
             <p key={m.id} className="text-[12px] text-thermal-hot bg-thermal-hot/10 border border-thermal-hot/25 rounded-md px-3 py-2">
               {m.text}
@@ -153,7 +191,7 @@ export function CoachPanel({
               <span className="absolute inline-flex h-full w-full rounded-full bg-wire/50 animate-ping" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-wire/80" />
             </span>
-            {COPY.thinking}
+            {pending === "deep_dive" ? COPY.investigating : COPY.thinking}
             <span className="animate-blink text-wire">▍</span>
           </p>
         )}
@@ -165,23 +203,36 @@ export function CoachPanel({
 
       {/* Composer */}
       <div className="border-t border-border px-4 py-3 flex-shrink-0 bg-bg-surface">
-        {focus && (
-          <div className="flex items-center gap-1.5 mb-2">
+        <div className="flex items-center gap-1.5 mb-2">
+          <button
+            onClick={() => setDeepDive((d) => !d)}
+            aria-pressed={deepDive}
+            title={COPY.deepDiveHint}
+            className={`inline-flex items-center gap-1.5 text-[10px] font-mono rounded px-2 py-0.5 border transition-colors ${
+              deepDive
+                ? "text-wire bg-wire/15 border-wire/50"
+                : "text-text-muted bg-transparent border-border hover:text-text-secondary hover:border-wire/30"
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rotate-45 ${deepDive ? "bg-wire" : "bg-text-muted/60"}`} />
+            {COPY.deepDive}
+          </button>
+          {focus && !deepDive && (
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-wire bg-wire/10 border border-wire/25 rounded px-2 py-0.5">
               {COPY.focusLabel}: {templateLabels[focus.category] ?? focus.category}
               <button onClick={onClearFocus} aria-label="Remove insight context" className="hover:text-white">
                 ×
               </button>
             </span>
-          </div>
-        )}
+          )}
+        </div>
         <div className="flex items-end gap-2">
           <textarea
             ref={inputRef}
             value={draft}
             rows={1}
-            maxLength={500}
-            placeholder={COPY.placeholder}
+            maxLength={deepDive ? 300 : 500}
+            placeholder={deepDive ? COPY.goalPlaceholder : COPY.placeholder}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -195,8 +246,8 @@ export function CoachPanel({
           />
           <button
             onClick={submit}
-            disabled={!draft.trim() || pending}
-            aria-label="Send question"
+            disabled={!draft.trim() || Boolean(pending)}
+            aria-label={deepDive ? "Start deep dive" : "Send question"}
             className="w-9 h-9 flex items-center justify-center rounded-lg bg-accent text-white
               hover:bg-accent-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
@@ -299,6 +350,126 @@ function CoachBubble({ reply }: { reply: CoachReply }) {
           <EvidenceTable data={active.evidence.data} />
         </div>
       )}
+    </div>
+  );
+}
+
+/* ─── One Deep dive report ─── */
+
+function DeepDiveCard({ report }: { report: DeepDiveReport }) {
+  const [openStep, setOpenStep] = useState<number | null>(null);
+  const findingFor = (stepId: number) => report.findings.find((f) => f.step_id === stepId);
+  const evidenceFor = (ids: string[]) => report.evidence.filter((e) => ids.includes(e.id));
+
+  return (
+    <div className="relative bg-bg-elevated border border-wire/25 rounded-lg p-4 shadow-card animate-fade-in-up">
+      <HudCorners tone="wire" />
+
+      <p className="text-[9px] font-mono uppercase tracking-[0.16em] text-wire mb-2">{COPY.reportLabel}</p>
+      <h3 className="text-[14.5px] font-display font-semibold text-text leading-[1.45]">{report.headline}</h3>
+      <p className="mt-2 text-[12.5px] text-text-secondary leading-[1.7] whitespace-pre-line">{report.summary}</p>
+
+      {report.recommendation && (
+        <div className="mt-3 rounded-md bg-accent/[0.07] border border-accent/20 px-3 py-2.5">
+          <p className="text-[9px] font-mono uppercase tracking-[0.14em] text-indigo-300 mb-1">
+            {COPY.recommendation}
+          </p>
+          <p className="text-[11.5px] text-text-secondary leading-[1.65]">{report.recommendation}</p>
+        </div>
+      )}
+
+      {report.limits && (
+        <p className="mt-2.5 text-[11px] text-text-muted leading-[1.6]">
+          <span className="font-mono text-[9px] uppercase tracking-[0.12em]">{COPY.limits}: </span>
+          {report.limits}
+        </p>
+      )}
+
+      {report.stopped_early && (
+        <p className="mt-2.5 text-[10.5px] text-thermal-warm leading-[1.5]">{COPY.stoppedEarly}</p>
+      )}
+
+      {/* Verification line — the same check Pip's single answers get, over the whole report */}
+      <p
+        className={`mt-3 flex items-start gap-1.5 text-[9.5px] font-mono tracking-[0.06em] ${
+          report.grounded ? "text-emerald-400/90" : "text-thermal-warm"
+        }`}
+      >
+        <span className="mt-[1px]">{report.grounded ? "✓" : "⚠"}</span>
+        {report.grounded ? COPY.verified : COPY.unverified(report.unverified_numbers)}
+      </p>
+
+      {/* The plan: what Pip decided to look at, and what each step found */}
+      <div className="mt-3 pt-3 border-t border-border/60">
+        <p className="text-[9px] font-mono uppercase tracking-[0.16em] text-text-muted mb-2">{COPY.planLabel}</p>
+        <ol className="space-y-1.5">
+          {report.plan.map((step) => {
+            const finding = findingFor(step.id);
+            const done = Boolean(finding?.ok);
+            const isOpen = openStep === step.id;
+            return (
+              <li key={step.id}>
+                <button
+                  onClick={() => setOpenStep(isOpen ? null : step.id)}
+                  disabled={!done}
+                  aria-expanded={isOpen}
+                  title={step.why}
+                  className="w-full flex items-start gap-2 text-left group disabled:cursor-default"
+                >
+                  <span
+                    className={`mt-[2px] w-3.5 h-3.5 flex-shrink-0 flex items-center justify-center rounded-sm border text-[9px] ${
+                      done
+                        ? "text-emerald-300 border-emerald-400/40 bg-emerald-400/10"
+                        : "text-text-muted border-border"
+                    }`}
+                  >
+                    {done ? "✓" : "–"}
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span
+                      className={`text-[11.5px] leading-[1.5] ${
+                        done ? "text-text-secondary group-hover:text-text" : "text-text-muted"
+                      }`}
+                    >
+                      {step.question}
+                    </span>
+                    {step.origin === "follow_up" && (
+                      <span className="ml-1.5 text-[8.5px] font-mono uppercase tracking-[0.1em] text-thermal-warm">
+                        {COPY.followUp}
+                      </span>
+                    )}
+                    {!done && (
+                      <span className="ml-1.5 text-[8.5px] font-mono uppercase tracking-[0.1em] text-text-muted">
+                        {COPY.noResult}
+                      </span>
+                    )}
+                  </span>
+                  {done && (
+                    <span className="flex-shrink-0 mt-[3px] text-[10px] font-mono text-emerald-400/90">
+                      {finding!.evidence_ids.join(" ")} {isOpen ? "▴" : "▾"}
+                    </span>
+                  )}
+                </button>
+
+                {isOpen && finding && (
+                  <div className="mt-1.5 ml-[22px] pl-3 border-l border-border space-y-2">
+                    <p className="text-[11.5px] text-text leading-[1.6]">{finding.answer}</p>
+                    {evidenceFor(finding.evidence_ids).map((e) => (
+                      <div key={e.id}>
+                        <p className="text-[10.5px] text-text-secondary leading-[1.6] mb-1.5">
+                          <span className="font-mono font-semibold text-emerald-400/90">{e.id}</span>{" "}
+                          {e.evidence.description}
+                        </p>
+                        <EvidenceTable data={e.evidence.data} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }

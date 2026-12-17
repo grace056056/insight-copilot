@@ -358,11 +358,13 @@ def _write_report(
 
     # Demo mode, or the writer failed: put the findings together as they are.
     # Each finding already passed its own number check when the step ran.
+    # One finding per line; the panel keeps the line breaks.
+    count = len(findings)
     report = {
-        "headline": findings[0].answer.split(". ")[0].rstrip(".") + ".",
-        "summary": " ".join(f.answer for f in findings),
+        "headline": f"Pip ran {count} {'analysis' if count == 1 else 'analyses'} for this goal. Here is what each one found.",
+        "summary": "\n".join(f.answer for f in findings),
         "recommendation": None,
-        "limits": "This summary lists what was computed. It does not explain why the numbers moved.",
+        "limits": "This lists what was computed. It does not explain why the numbers moved.",
     }
     unverified = check(report)
     return {**report, "grounded": not unverified, "unverified_numbers": unverified}

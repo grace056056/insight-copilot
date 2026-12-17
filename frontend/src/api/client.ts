@@ -13,6 +13,7 @@ import type {
   CoachBriefing,
   CoachFocus,
   ChatTurn,
+  DeepDiveReport,
 } from "../types";
 
 const BASE =
@@ -89,5 +90,13 @@ export async function askCoach(
   return request<CoachReply>("/coach/ask", {
     method: "POST",
     body: JSON.stringify({ question, history, focus }),
+  });
+}
+
+/** Deep dive: give Pip a goal; it plans, investigates and reports. Takes up to a minute. */
+export async function investigateGoal(goal: string): Promise<DeepDiveReport> {
+  return request<DeepDiveReport>("/coach/investigate", {
+    method: "POST",
+    body: JSON.stringify({ goal }),
   });
 }
