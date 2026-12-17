@@ -57,7 +57,11 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 | Version of the set | Demo mode (keyword router) | Claude (claude-sonnet-4-6) |
 |---|---|---|
 | First 32 questions | 25/32 | 32/32 (one run, 15 Dec 2026) |
-| All 48 questions | 30/48 | not run yet |
+| All 48 questions | 30/48 | 47/48 (one run, 17 Dec 2026) |
+
+The eval has found two real bugs so far: the model's apology leaking into a
+rewritten answer, and the query tool returning daily rows when asked to group
+the date column by month. Both are fixed and have regression tests.
 
 A perfect Claude score on the first 32 meant the set could detect breakage
 but not improvement, so 16 harder questions were added (`multi_step`,

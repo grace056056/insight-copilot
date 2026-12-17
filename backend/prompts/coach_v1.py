@@ -100,12 +100,12 @@ def build_tools(template_names: list[str], column_names: list[str]) -> list[dict
                         "type": "array",
                         "items": column_schema,
                         "maxItems": 2,
-                        "description": "Up to two columns to group by.",
+                        "description": "Up to two columns to group by. Do not put the date column here; use time_grain to group by time.",
                     },
                     "time_grain": {
                         "type": "string",
                         "enum": ["day", "week", "month"],
-                        "description": "Bucket rows by the dataset's date column.",
+                        "description": "Bucket rows by the dataset's date column: one row per day, week or month. Use month for 'which month' questions. Can be combined with group_by.",
                     },
                     "filters": {
                         "type": "array",

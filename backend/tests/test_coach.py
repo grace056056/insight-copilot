@@ -330,3 +330,22 @@ def test_a_normal_two_paragraph_answer_is_left_alone():
     answer = "Revenue fell in June.\n\nWest and East lost the most orders."
     assert _drop_correction_preamble(answer) == answer
     assert _drop_correction_preamble("I should not have guessed.") == "I should not have guessed."  # nothing after it to keep
+
+
+def test_grouping_by_the_date_column_with_a_month_grain_gives_monthly_rows(sample_profiled):
+    """Found by the eval set: this combination returned one row per day."""
+    profile, df = sample_profiled
+    months = pd.to_datetime(kept(df)["order_date"]).dt.to_period("M").astype(str)
+    expected = kept(df).groupby(months).size().to_dict()
+
+    spec = QuerySpec(agg="count", group_by=["order_date"], time_grain="month")
+    rows = run_query(df, profile, spec).data
+    assert {r["month"]: r["row_count"] for r in rows} == expected
+    assert "order_date" not in rows[0]
+
+
+def test_grouping_by_the_date_column_alone_means_daily_in_date_order(sample_profiled):
+    profile, df = sample_profiled
+    rows = run_query(df, profile, QuerySpec(agg="count", group_by=["order_date"])).data
+    days = [r["day"] for r in rows]
+    assert days == sorted(days) and days[0] == "2024-01-01"
