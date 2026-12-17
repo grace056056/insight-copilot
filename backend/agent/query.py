@@ -11,6 +11,8 @@ without ever letting the model write code or do arithmetic.
 
 from __future__ import annotations
 
+import warnings
+
 import pandas as pd
 
 from analysis.revenue_basis import net_basis
@@ -159,8 +161,10 @@ def _filter_mask(df: pd.DataFrame, column: str, f: QueryFilter) -> pd.Series:
         right = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
         if left.notna().sum() == 0 or pd.isna(right):
             # Not numeric on one side — compare as dates (ISO strings sort correctly)
-            left = pd.to_datetime(col, errors="coerce")
-            right = pd.to_datetime(value, errors="coerce")
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # pandas warns when a text column isn't dates; NaT is the answer we want
+                left = pd.to_datetime(col, errors="coerce")
+                right = pd.to_datetime(value, errors="coerce")
             if pd.isna(right):
                 raise QueryError(f"Cannot compare column '{column}' with value '{value}'.")
         return {

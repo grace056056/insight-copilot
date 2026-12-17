@@ -299,3 +299,34 @@ def test_next_step_numbers_are_checked_in_the_claude_path(sample_profiled):
 def test_prompt_covers_small_talk_and_name():
     from prompts.coach_v1 import SYSTEM_PROMPT
     assert "small talk" in SYSTEM_PROMPT and "radar" in SYSTEM_PROMPT and "asterisks" in SYSTEM_PROMPT
+
+
+# ---------------------------------------------------------------------------
+# Found by the eval set: the rewrite after a failed number check
+# ---------------------------------------------------------------------------
+
+def test_rewrite_does_not_show_the_models_apology_or_repeat_the_bad_number(sample_profiled):
+    """Real output from the eval: the rewrite opened by discussing the '56' it had invented."""
+    profile, df = sample_profiled
+    west = round(kept(df)[kept(df)["region"] == "West"]["total_amount"].sum(), 2)
+    model = ScriptedModel(
+        tool_use("query_data", {"agg": "sum", "metric_column": "total_amount", "group_by": ["region"]}),
+        text("West leads, with 56 customers driving most of it."),
+        text(
+            "The 56-customer figure came from adding frequency buckets myself, which I should not have done. "
+            "I'll rewrite the answer using only the numbers the tool returned directly.\n\n"
+            f"West leads with ${west:,.2f} in net revenue."
+        ),
+    )
+    reply = ask("Which region leads?", df, profile, model)
+
+    assert reply.answer == f"West leads with ${west:,.2f} in net revenue."
+    assert reply.grounded and reply.unverified_numbers == []
+    assert "Do not apologise" in model.requests[-1]["messages"][-1]["content"]
+
+
+def test_a_normal_two_paragraph_answer_is_left_alone():
+    from agent.coach import _drop_correction_preamble
+    answer = "Revenue fell in June.\n\nWest and East lost the most orders."
+    assert _drop_correction_preamble(answer) == answer
+    assert _drop_correction_preamble("I should not have guessed.") == "I should not have guessed."  # nothing after it to keep

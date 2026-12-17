@@ -51,7 +51,9 @@ Evidence {evidence_id}:
 
 CORRECTION_PROMPT = """These numbers in your answer do not appear in any tool result: {numbers}.
 
-Rewrite the answer using only numbers that the tools returned, copied exactly. If you need a figure you do not have, call a tool to get it. Keep the same format, ending with a "Next step:" line."""
+Rewrite the answer using only numbers that the tools returned, copied exactly. If you need a figure you do not have, call a tool to get it. Keep the same format, ending with a "Next step:" line.
+
+Reply with the corrected answer only, as if it were your first attempt. Do not apologise, do not mention this correction, and do not repeat the numbers listed above."""
 
 
 def build_tools(template_names: list[str], column_names: list[str]) -> list[dict]:
