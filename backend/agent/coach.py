@@ -224,7 +224,7 @@ def _claude_answer(request: CoachRequest, df: pd.DataFrame, profile: DataProfile
             messages.append({"role": "assistant", "content": [_block_to_dict(b) for b in response.content]})
             results = []
             for call in tool_calls:
-                result = execute_tool(call.name, dict(call.input), df, profile)
+                result = execute_tool(call.name, dict(call.input), df, profile, known_numbers())
                 evidence_id = turn.record(call.name, result)
                 payload = (
                     {"evidence_id": evidence_id, **evidence_for_model(result.evidence)}

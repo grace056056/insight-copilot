@@ -14,7 +14,7 @@ from evals.run import grade, run, to_markdown
 from models.coach import CoachReply, CoachStep
 from tests.conftest import SAMPLE_PATH
 
-MOCK_BASELINE = 30  # demo-mode score (of 48) when the harder questions were added; raise it when the router improves
+MOCK_BASELINE = 30  # demo-mode score (of 52); the keyword router does not use the newer tools, so `computed` cases fail there
 
 
 @pytest.fixture(scope="module")

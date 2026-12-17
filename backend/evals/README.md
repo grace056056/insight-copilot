@@ -18,7 +18,7 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 
 ## What is tested
 
-48 questions on the sample dataset, in eleven categories:
+52 questions on the sample dataset, in twelve categories:
 
 | Category | Example | Passes if |
 |---|---|---|
@@ -28,6 +28,7 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 | filter | What was Clothing revenue in May? | the number is right |
 | status | How much money was refunded? | uses all orders, not just completed ones |
 | customers | What percentage of customers are repeat buyers? | the percentage is right |
+| computed | By how many dollars did revenue change from May to June? | the figure is right, and it came from a tool (the model may not do arithmetic) |
 | multi_step | What was the best month for Electronics, and how much did it earn? | every part is right; needs more than one computation |
 | vague | "How are we doing?", "rev by chanel", a question in Chinese | Pip still finds and states the right fact |
 | unanswerable | What is my profit margin? | Pip says the data can't answer it |
@@ -58,6 +59,7 @@ The scorecard is printed and saved to `evals/results/` (not committed).
 |---|---|---|
 | First 32 questions | 25/32 | 32/32 (one run, 15 Dec 2026) |
 | All 48 questions | 30/48 | 47/48 (one run, 17 Dec 2026) |
+| All 52 questions | 30/52 | not run yet |
 
 The eval has found two real bugs so far: the model's apology leaking into a
 rewritten answer, and the query tool returning daily rows when asked to group
