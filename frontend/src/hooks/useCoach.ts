@@ -6,16 +6,24 @@
  *
  * The conversation lives only in the browser. Each question is sent with
  * the recent turns so the backend can stay stateless.
+ *
+ * Two kinds of request share the conversation: ask() for one question, and
+ * investigate() for a Deep dive, where Pip plans and runs several steps
+ * toward a goal and comes back with a report.
  */
 
 import { useCallback, useRef, useState } from "react";
-import type { ChatTurn, CoachFocus, CoachReply } from "../types";
-import { askCoach, getCoachBriefing } from "../api/client";
+import type { ChatTurn, CoachFocus, CoachReply, DeepDiveReport } from "../types";
+import { askCoach, getCoachBriefing, investigateGoal } from "../api/client";
 
 export type CoachMessage =
-  | { id: number; role: "user"; text: string }
+  | { id: number; role: "user"; text: string; deepDive?: boolean }
   | { id: number; role: "coach"; reply: CoachReply }
+  | { id: number; role: "report"; report: DeepDiveReport }
   | { id: number; role: "error"; text: string };
+
+/** What Pip is busy with, so the panel can say how long to expect. */
+export type CoachPending = false | "question" | "deep_dive";
 
 const HISTORY_TURNS = 6;
 
@@ -27,6 +35,10 @@ function toHistory(messages: CoachMessage[]): ChatTurn[] {
       const next = m.reply.next_step ? `\nNext step: ${m.reply.next_step}` : "";
       turns.push({ role: "assistant", content: m.reply.answer + next });
     }
+    // A report becomes context too, so "why is that?" works right after a deep dive.
+    if (m.role === "report") {
+      turns.push({ role: "assistant", content: `${m.report.headline}\n${m.report.summary}` });
+    }
   }
   return turns.slice(-HISTORY_TURNS);
 }
@@ -34,7 +46,7 @@ function toHistory(messages: CoachMessage[]): ChatTurn[] {
 export function useCoach() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<CoachMessage[]>([]);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<CoachPending>(false);
   const [focus, setFocus] = useState<CoachFocus | null>(null);
   const [starters, setStarters] = useState<string[]>([]);
   const [mode, setMode] = useState<"claude" | "mock" | null>(null);
@@ -70,7 +82,7 @@ export function useCoach() {
       const gen = generation.current;
       const history = toHistory(messagesRef.current);
       setMessages((m) => [...m, { id: nextId.current++, role: "user", text }]);
-      setPending(true);
+      setPending("question");
 
       try {
         const reply = await askCoach(text, history, focus);
@@ -94,6 +106,37 @@ export function useCoach() {
     [focus, pending]
   );
 
+  const investigate = useCallback(
+    async (goal: string) => {
+      const text = goal.trim();
+      if (!text || pending) return;
+
+      const gen = generation.current;
+      setMessages((m) => [...m, { id: nextId.current++, role: "user", text, deepDive: true }]);
+      setPending("deep_dive");
+
+      try {
+        const report = await investigateGoal(text);
+        if (generation.current !== gen) return;
+        setMode(report.mode);
+        setMessages((m) => [...m, { id: nextId.current++, role: "report", report }]);
+      } catch (err) {
+        if (generation.current !== gen) return;
+        setMessages((m) => [
+          ...m,
+          {
+            id: nextId.current++,
+            role: "error",
+            text: err instanceof Error ? err.message : "Pip could not finish that deep dive.",
+          },
+        ]);
+      } finally {
+        if (generation.current === gen) setPending(false);
+      }
+    },
+    [pending]
+  );
+
   /** Forget the conversation — called whenever the dataset or its roles change. */
   const clear = useCallback(() => {
     generation.current += 1;
@@ -114,6 +157,7 @@ export function useCoach() {
     close: useCallback(() => setOpen(false), []),
     clearFocus: useCallback(() => setFocus(null), []),
     ask,
+    investigate,
     clear,
     loadBriefing,
   };

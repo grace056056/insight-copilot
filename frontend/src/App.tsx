@@ -126,6 +126,7 @@ export default function App() {
                   starters={coach.starters}
                   mode={coach.mode}
                   onAsk={coach.ask}
+                  onInvestigate={coach.investigate}
                   onClose={coach.close}
                   onClearFocus={coach.clearFocus}
                 />

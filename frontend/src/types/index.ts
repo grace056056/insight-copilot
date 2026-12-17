@@ -164,3 +164,41 @@ export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
 }
+
+// --- Deep dive (Pip investigates a goal over several steps) ---
+
+export interface PlanStep {
+  id: number;
+  question: string;
+  why: string;
+  /** "follow_up" steps were added after Pip saw the first results. */
+  origin: "plan" | "follow_up";
+}
+
+export interface Finding {
+  step_id: number;
+  question: string;
+  answer: string;
+  evidence_ids: string[];
+  /** False when the step produced no evidence; it is left out of the report. */
+  ok: boolean;
+  grounded: boolean;
+}
+
+export interface DeepDiveReport {
+  goal: string;
+  headline: string;
+  summary: string;
+  recommendation: string | null;
+  limits: string | null;
+  plan: PlanStep[];
+  findings: Finding[];
+  evidence: CoachEvidence[];
+  /** True when every number in the report was found in the evidence. */
+  grounded: boolean;
+  unverified_numbers: string[];
+  model_calls: number;
+  /** True when the model-call budget ran out before the plan finished. */
+  stopped_early: boolean;
+  mode: "claude" | "mock";
+}
