@@ -14,7 +14,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, BaseModel, Field
 
 from models.schemas import Evidence
 
@@ -152,6 +152,10 @@ class Finding(BaseModel):
 
 
 class DeepDiveReport(BaseModel):
+    # Pydantic reserves names starting with "model_" for its own methods and
+    # warns about "model_calls". The field is ours and clashes with nothing.
+    model_config = ConfigDict(protected_namespaces=())
+
     goal: str
     headline: str
     summary: str
