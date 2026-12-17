@@ -54,6 +54,11 @@ def monthly(d: Data) -> pd.Series:
     return d.net.groupby(months)["total_amount"].sum()
 
 
+def region_change(d: Data) -> pd.Series:
+    """June revenue minus May revenue, per region."""
+    return in_month(d, 6).groupby("region")["total_amount"].sum() - in_month(d, 5).groupby("region")["total_amount"].sum()
+
+
 def in_month(d: Data, month: int) -> pd.DataFrame:
     return d.net[pd.to_datetime(d.net["order_date"]).dt.month == month]
 
@@ -206,6 +211,19 @@ CASES: list[Case] = [
          [has_percent(lambda d: status_share_pct(d, "Refunded"), "refunded share of orders"), V]),
     Case("multi-top3", "multi_step", "What are the top 3 products by revenue?",
          [mentions_all(lambda d: list(by(d, "product_name").index[:3]), "top three products"), V]),
+
+    # --- Computed: the answer is a figure no single query returns -----------
+    # The model may not do arithmetic itself, so these need compare_periods or calculate.
+    Case("calc-june-drop-dollars", "computed", "By how many dollars did revenue change from May to June?",
+         [has_number(lambda d: monthly(d).iloc[5] - monthly(d).iloc[4], "May to June change in dollars"), V]),
+    Case("calc-region-drop", "computed", "Which region lost the most revenue from May to June, and how much?",
+         [mentions(lambda d: region_change(d).idxmin(), "region with the biggest drop"),
+          has_number(lambda d: region_change(d).min(), "its drop in dollars"), V]),
+    Case("calc-lost-share", "computed", "What percentage of all orders were either cancelled or refunded?",
+         [has_percent(lambda d: status_share_pct(d, "Cancelled") + status_share_pct(d, "Refunded"),
+                      "cancelled plus refunded share of orders"), V]),
+    Case("calc-best-day", "computed", "Were there any unusually strong sales days? Give the best one and its revenue.",
+         [has_number(lambda d: d.net.groupby("order_date")["total_amount"].sum().max(), "revenue on the best day"), V]),
 
     # --- Vague: phrased the way people actually ask -------------------------
     Case("vague-overall", "vague", "How are we doing?",

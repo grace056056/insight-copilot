@@ -125,6 +125,45 @@ class CoachBriefing(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# More tools: compare two periods, find unusual values, and a calculator
+# ---------------------------------------------------------------------------
+
+class Period(BaseModel):
+    """A date range, inclusive. A month can be written as "2024-05"."""
+    start: str
+    end: str | None = Field(default=None, description="Defaults to the end of the month or day given in `start`")
+
+
+class CompareSpec(BaseModel):
+    """One metric, measured in two periods, with the change computed by pandas."""
+    agg: Agg = Agg.SUM
+    metric_column: str | None = None
+    period_a: Period
+    period_b: Period
+    group_by: list[str] = Field(default_factory=list, max_length=1)
+    filters: list[QueryFilter] = Field(default_factory=list, max_length=5)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class OutlierSpec(BaseModel):
+    """One metric over time (or across groups), with the unusual points flagged."""
+    agg: Agg = Agg.SUM
+    metric_column: str | None = None
+    time_grain: Literal["day", "week", "month"] = "day"
+    group_by: list[str] = Field(
+        default_factory=list, max_length=1,
+        description="If given, compare the groups with each other instead of looking over time",
+    )
+    filters: list[QueryFilter] = Field(default_factory=list, max_length=5)
+
+
+class CalcSpec(BaseModel):
+    """Arithmetic on numbers the tools already returned. The code does the math, not the model."""
+    expression: str = Field(max_length=200)
+    label: str = Field(max_length=80)
+
+
+# ---------------------------------------------------------------------------
 # Deep dive: a goal, a plan, findings, and a report
 # ---------------------------------------------------------------------------
 

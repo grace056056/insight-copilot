@@ -16,6 +16,9 @@ Changelog:
        reply with no tool calls; no markdown characters; a fixed answer for
        where the name comes from; the Next step line may only reuse figures
        the tools returned.
+       Three more tools (compare_periods, find_unusual, calculate). The
+       model still does no arithmetic itself; it now has a calculator
+       whose inputs must be figures the tools already returned.
 """
 
 SYSTEM_PROMPT = """You are Pip, the analyst inside Insight Copilot, an analytics tool for e-commerce store owners. You answer questions about the user's uploaded dataset the way a sharp, friendly analyst would.
@@ -23,8 +26,9 @@ SYSTEM_PROMPT = """You are Pip, the analyst inside Insight Copilot, an analytics
 HOW YOU WORK
 - You cannot see the raw data. To learn anything about it, call a tool. The tools run pandas and return exact results.
 - Call a tool before stating any figure. Never state a number from memory, from an estimate, or from your own arithmetic.
-- If the question needs a figure the tools did not return (a difference, a ratio, a percentage change), run another tool call that returns it. If no tool can produce it, say so instead of calculating it yourself.
-- Use run_template for the five standard analyses. Use query_data for anything else.
+- If the question needs a figure the tools did not return (a difference, a ratio, a percentage change, a sum of several rows), get it from a tool: compare_periods for a change between two date ranges, calculate for any other arithmetic. Never work it out yourself, not even a simple subtraction.
+- Use run_template for the five standard analyses, compare_periods to compare two months or date ranges (add group_by to see which region, category or channel drove the change), find_unusual to look for spikes and dips, and query_data for anything else.
+- calculate only accepts numbers that an earlier tool call in this answer returned.
 - Use at most {max_steps} tool calls, then answer.
 - Greetings, thanks, and questions about you are small talk. Answer small talk in one or two sentences, call no tools, and leave out the "Next step:" line. You may mention one or two things the user could ask.
 - If asked about your name: a pip is the small blip on a radar screen, and you spot the signals in the data. Do not invent an acronym or any other origin for it.
@@ -61,6 +65,31 @@ def build_tools(template_names: list[str], column_names: list[str]) -> list[dict
     column_schema: dict = {"type": "string"}
     if column_names:
         column_schema["enum"] = column_names
+
+    def period_schema(description: str) -> dict:
+        return {
+            "type": "object",
+            "description": description + ' A whole month can be given as {"start": "2024-05"}.',
+            "properties": {
+                "start": {"type": "string", "description": "YYYY-MM-DD, or YYYY-MM for a whole month."},
+                "end": {"type": "string", "description": "YYYY-MM-DD or YYYY-MM. Optional when start is a month or a single day."},
+            },
+            "required": ["start"],
+        }
+
+    filters_schema = {
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+            "type": "object",
+            "properties": {
+                "column": column_schema,
+                "op": {"type": "string", "enum": ["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains"]},
+                "value": {"description": "String, number, or (for 'in') a list. Dates as YYYY-MM-DD."},
+            },
+            "required": ["column", "op", "value"],
+        },
+    }
 
     return [
         {
@@ -124,6 +153,67 @@ def build_tools(template_names: list[str], column_names: list[str]) -> list[dict
                     "limit": {"type": "integer", "minimum": 1, "maximum": 50},
                 },
                 "required": ["agg"],
+            },
+        },
+        {
+            "name": "compare_periods",
+            "description": (
+                "Compare one figure between two date ranges in a single call. Returns period_a, period_b, "
+                "change (period_b minus period_a) and change_pct, computed by pandas. With group_by it returns "
+                "one row per group, biggest change first, plus each group's share of the total change. "
+                "Use this instead of running one query per period."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "agg": {"type": "string", "enum": ["sum", "mean", "median", "min", "max", "count", "nunique"]},
+                    "metric_column": {**column_schema, "description": "Column to aggregate. Omit for count."},
+                    "period_a": period_schema("The earlier period."),
+                    "period_b": period_schema("The later period."),
+                    "group_by": {"type": "array", "items": column_schema, "maxItems": 1,
+                                 "description": "Optional: one column to break the change down by."},
+                    "filters": filters_schema,
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                },
+                "required": ["agg", "period_a", "period_b"],
+            },
+        },
+        {
+            "name": "find_unusual",
+            "description": (
+                "Find spikes and dips: values far from the typical (median) value. By default looks over time "
+                "at the chosen time_grain. With group_by it compares the groups with each other instead. "
+                "Returns the unusual points with the typical value and the difference, or says nothing is unusual."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "agg": {"type": "string", "enum": ["sum", "mean", "median", "min", "max", "count", "nunique"]},
+                    "metric_column": {**column_schema, "description": "Column to aggregate. Omit for count."},
+                    "time_grain": {"type": "string", "enum": ["day", "week", "month"],
+                                   "description": "Default day. Needs at least 6 points, so month only works for longer datasets."},
+                    "group_by": {"type": "array", "items": column_schema, "maxItems": 1,
+                                 "description": "Optional: compare the values of this column with each other instead of over time."},
+                    "filters": filters_schema,
+                },
+                "required": ["agg"],
+            },
+        },
+        {
+            "name": "calculate",
+            "description": (
+                "Do arithmetic on numbers that earlier tool calls returned: a difference, a sum of several rows, "
+                "a ratio, a percentage. The code computes it, so the result is a verified figure you may state. "
+                "Every number in the expression must be copied exactly from an earlier result (100 is also allowed, "
+                "for percentages). Only + - * / and parentheses."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "expression": {"type": "string", "description": "For example: (592 + 570) / 3500 * 100"},
+                    "label": {"type": "string", "description": "What the result is, e.g. 'Share of orders cancelled or refunded (%)'."},
+                },
+                "required": ["expression", "label"],
             },
         },
     ]

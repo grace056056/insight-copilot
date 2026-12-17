@@ -27,6 +27,10 @@ Each step is one question that an analyst tool will answer by computing over the
 - break a figure down by one or two columns
 - filter to specific values or a date range
 - track a figure by day, week or month
+- compare a figure between two months or date ranges in one step, broken down by one column
+  (prefer this to separate steps per month: "Compare net revenue in May and June by region")
+- find unusually high or low days, weeks or groups
+- do arithmetic on figures it has already found
 - run these prepared analyses: {template_names}
 
 RULES
